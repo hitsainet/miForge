@@ -1,0 +1,111 @@
+{
+  "edges": [
+    {
+      "child": "LiquidAI/LFM2-1.2B:run-a:step-100:run-b:adapter-50",
+      "edge": "base",
+      "parent": "LiquidAI/LFM2-1.2B:run-a:step-100",
+      "state": "ok"
+    },
+    {
+      "child": "LiquidAI/LFM2-1.2B:run-a:step-200",
+      "edge": "parent",
+      "parent": "LiquidAI/LFM2-1.2B:run-a:step-100",
+      "state": "ok"
+    }
+  ],
+  "index_stale": [],
+  "nodes": [
+    {
+      "base": null,
+      "base_manifest_sha256": null,
+      "domain": "notary",
+      "domain_display": "notary",
+      "domain_state": "recorded",
+      "fold_equivalence": null,
+      "fold_id": null,
+      "index_stale": false,
+      "kind": "checkpoint",
+      "manifest_sha256": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+      "merged": null,
+      "merged_step": null,
+      "merged_verification": null,
+      "name": "LiquidAI/LFM2-1.2B:run-a:step-100",
+      "parent": {
+        "state": "root",
+        "target": null
+      },
+      "path": "run-a/step-000100",
+      "run_id": "run-a",
+      "run_indexed": true,
+      "stale_lens_boundary": true,
+      "stale_lens_reason": "trained_from_base",
+      "stale_lens_sentence": "Lenses fitted on LiquidAI/LFM2-1.2B are stale here: these weights were trained from it.",
+      "step": 100,
+      "test": null,
+      "weights_sha256": "592000bc5a416be28376512e4f5633776c92af7e25c086196d49ba421f96c0c0"
+    },
+    {
+      "base": {
+        "state": "ok",
+        "target": "LiquidAI/LFM2-1.2B:run-a:step-100"
+      },
+      "base_manifest_sha256": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+      "domain": null,
+      "domain_display": "not recorded in this artifact kind",
+      "domain_state": "not_in_kind",
+      "fold_equivalence": null,
+      "fold_id": null,
+      "index_stale": false,
+      "kind": "adapter",
+      "manifest_sha256": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+      "merged": null,
+      "merged_step": null,
+      "merged_verification": null,
+      "name": "LiquidAI/LFM2-1.2B:run-a:step-100:run-b:adapter-50",
+      "parent": null,
+      "path": "run-b/adapters/step-000050",
+      "run_id": "run-b",
+      "run_indexed": true,
+      "stale_lens_boundary": true,
+      "stale_lens_reason": "adapter_applied",
+      "stale_lens_sentence": "Lenses fitted on LiquidAI/LFM2-1.2B:run-a:step-100 are stale here: this adapter changes the served weights.",
+      "step": 50,
+      "test": null,
+      "weights_sha256": "9982716fd8c8c4697dd61fd7d41630ea1fecfe5894a860b9ee0cfab20b5a3744"
+    },
+    {
+      "base": null,
+      "base_manifest_sha256": null,
+      "domain": "contract-clauses",
+      "domain_display": "contract-clauses",
+      "domain_state": "recorded",
+      "fold_equivalence": null,
+      "fold_id": null,
+      "index_stale": false,
+      "kind": "checkpoint",
+      "manifest_sha256": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+      "merged": null,
+      "merged_step": null,
+      "merged_verification": null,
+      "name": "LiquidAI/LFM2-1.2B:run-a:step-200",
+      "parent": {
+        "state": "ok",
+        "target": "LiquidAI/LFM2-1.2B:run-a:step-100"
+      },
+      "path": "run-a/step-000200",
+      "run_id": "run-a",
+      "run_indexed": true,
+      "stale_lens_boundary": true,
+      "stale_lens_reason": "trained",
+      "stale_lens_sentence": "Lenses fitted on LiquidAI/LFM2-1.2B:run-a:step-100 are stale here: these weights were trained from it.",
+      "step": 200,
+      "test": null,
+      "weights_sha256": "e13746d0762de374c5e1cb7bfd58f10521fd8fa83bb20b02e6a7b105e5a212d0"
+    }
+  ],
+  "page": {
+    "limit": 2000,
+    "offset": 0,
+    "total": 3
+  }
+}
