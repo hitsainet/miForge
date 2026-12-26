@@ -1,0 +1,261 @@
+{
+ "about": "ENH-014 PW0 sealed origin of the baseline. Its sha256 and row count are pinned in backend/tests/unit/parity/test_ui_mcp_parity.py; the baseline must stay a subset of it.",
+ "rows": [
+  [
+   "POST",
+   "/api/v1/chains",
+   null,
+   "ui",
+   "PW4",
+   "sweep 6"
+  ],
+  [
+   "POST",
+   "/api/v1/chains/{}/stop",
+   null,
+   "ui",
+   "PW4",
+   "sweep 7"
+  ],
+  [
+   "DELETE",
+   "/api/v1/pack-drafts/{}",
+   null,
+   "ui",
+   "PW4",
+   "sweep 9"
+  ],
+  [
+   "POST",
+   "/api/v1/packs",
+   null,
+   "ui",
+   "PW4",
+   "sweep 15; PW4-G2"
+  ],
+  [
+   "DELETE",
+   "/api/v1/packs/{}/versions/{}",
+   null,
+   "ui",
+   "PW4",
+   "sweep 17"
+  ],
+  [
+   "POST",
+   "/api/v1/packs/{}/versions/{}/clone",
+   null,
+   "ui",
+   "PW4",
+   "sweep 18"
+  ],
+  [
+   "POST",
+   "/api/v1/parts/import",
+   null,
+   "ui",
+   "PW4",
+   "sweep 19"
+  ],
+  [
+   "POST",
+   "/api/v1/parts/validate",
+   null,
+   "ui",
+   "PW4",
+   "sweep 22"
+  ],
+  [
+   "POST",
+   "/api/v1/parts/{}/purge",
+   null,
+   "ui",
+   "PW4",
+   "sweep 24; PW4-G3"
+  ],
+  [
+   "POST",
+   "/api/v1/providers/{}/check",
+   null,
+   "ui",
+   "PW4",
+   "sweep 26"
+  ],
+  [
+   "POST",
+   "/api/v1/runs",
+   null,
+   "ui",
+   "PW4",
+   "sweep 27"
+  ],
+  [
+   "POST",
+   "/api/v1/runs/{}/cancel",
+   null,
+   "ui",
+   "PW4",
+   "sweep 33"
+  ],
+  [
+   "POST",
+   "/api/v1/runs/{}/checkpoints",
+   null,
+   "ui",
+   "PW4",
+   "sweep 34"
+  ],
+  [
+   "POST",
+   "/api/v1/runs/{}/checkpoints/{}/branch",
+   null,
+   "ui",
+   "PW4",
+   "sweep 35"
+  ],
+  [
+   "POST",
+   "/api/v1/runs/{}/checkpoints/{}/verify",
+   null,
+   "ui",
+   "PW4",
+   "sweep 36"
+  ],
+  [
+   "POST",
+   "/api/v1/runs/{}/evaluate",
+   null,
+   "ui",
+   "PW4",
+   "sweep 39"
+  ],
+  [
+   "POST",
+   "/api/v1/runs/{}/purge",
+   null,
+   "ui",
+   "PW4",
+   "sweep 40; PW4-G3"
+  ],
+  [
+   "POST",
+   "/api/v1/selectors/evaluate",
+   null,
+   "ui",
+   "PW4",
+   "sweep 42; PW4-G2"
+  ],
+  [
+   "POST",
+   "/api/v1/signal-sources/preflight",
+   null,
+   "ui",
+   "PW4",
+   "sweep 45"
+  ],
+  [
+   "POST",
+   "/api/v1/wsp/patches/stack",
+   null,
+   "mcp",
+   "PW4",
+   "sweep 55"
+  ],
+  [
+   "POST",
+   "/api/v1/wsp/patches/stack",
+   null,
+   "ui",
+   "PW4",
+   "sweep 55"
+  ],
+  [
+   "POST",
+   "/api/v1/wsp/patches/verify",
+   null,
+   "mcp",
+   "PW4",
+   "sweep 56"
+  ],
+  [
+   "POST",
+   "/api/v1/wsp/patches/verify",
+   null,
+   "ui",
+   "PW4",
+   "sweep 56"
+  ],
+  [
+   "POST",
+   "/api/v1/wsp/programs/{}/rerun",
+   null,
+   "mcp",
+   "PW4",
+   "sweep 57"
+  ],
+  [
+   "POST",
+   "/api/v1/wsp/programs/{}/rerun",
+   null,
+   "ui",
+   "PW4",
+   "sweep 57"
+  ],
+  [
+   "POST",
+   "/api/v1/wsp/runs",
+   null,
+   "ui",
+   "PW4",
+   "sweep 58"
+  ],
+  [
+   "POST",
+   "/api/v1/wsp/runs/validate",
+   null,
+   "ui",
+   "PW4",
+   "sweep 59"
+  ],
+  [
+   "POST",
+   "/api/v1/wsp/runs/{}/cancel",
+   null,
+   "mcp",
+   "PW4",
+   "sweep 60"
+  ],
+  [
+   "POST",
+   "/api/v1/wsp/runs/{}/cancel",
+   null,
+   "ui",
+   "PW4",
+   "sweep 60"
+  ],
+  [
+   "POST",
+   "/api/v1/wsp/runs/{}/replay",
+   null,
+   "ui",
+   "PW4",
+   "sweep 61"
+  ],
+  [
+   "POST",
+   "/api/v1/wsp/weight-ops/inspect",
+   null,
+   "mcp",
+   "PW4",
+   "sweep 62"
+  ],
+  [
+   "POST",
+   "/api/v1/wsp/weight-ops/inspect",
+   null,
+   "ui",
+   "PW4",
+   "sweep 62"
+  ]
+ ]
+}

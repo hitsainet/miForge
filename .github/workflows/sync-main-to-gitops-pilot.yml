@@ -1,0 +1,250 @@
+name: Sync main → gitops/pilot
+
+# Syncs main into the `gitops/pilot` BRANCH after every push to main whose CI passed
+# (foundation task 8.4; ADR-019). Copied from Onegaishimas/miServer's workflow of the same name, which
+# copied the WASAT monorepo's.
+#
+# ── WHY THIS EXISTS ────────────────────────────────────────────────────────────────
+# `gitops/pilot` is the branch ArgoCD reads (gitops/pilot/argocd/miforge-app.yaml sets
+# `targetRevision: gitops/pilot`). The only OTHER writer on that branch is ArgoCD
+# Image Updater, which commits digest pins to the parameter-override file. Without this
+# workflow, a manifest change on main would never reach the cluster.
+#
+# ── GATED ON PRIVATE CI (train F-2, 2026-11-28; miServer ENH-011 SV-1, miWorkbench WB-1) ──
+# This used to run on every push with no `needs:` and merge whatever `origin/main` was. On
+# 2026-11-28 push `6d89aa0e` had red Backend Tests, the sync merged F-1's ConfigMap and
+# config-rev into gitops/pilot anyway, and ArgoCD restarted miforge-backend and
+# miforge-wsp-gateway with the new config on the OLD images. Now:
+#   * `gate` is a copy of sync-to-clean.yml's: `.github/scripts/private_ci_gate.py` refuses
+#     unless every REQUIRED_WORKFLOWS run passed for the exact commit (the two lists are
+#     pinned equal by the test: what may not reach the mirror may not reach the cluster).
+#     A push gates the pushed commit; a manual dispatch gates main's head, whatever ref
+#     started it.
+#   * `sync` needs it, and merges and converges to EXACTLY `needs.gate.outputs.sha`, never
+#     `origin/main` (which may have moved on to a commit whose CI has not passed).
+#   * "Never move gitops/pilot backwards" FAILS the run when gitops/pilot already holds a main
+#     commit newer than the gated one (a re-run of an old run, a gate finishing out of order),
+#     so the converge can never put older manifests back.
+# backend/tests/unit/test_private_ci_trust.py §5 pins this from the parsed YAML and RUNS the
+# sync's steps against a local origin (gated commit, not main's head; backwards refused; a
+# race with Image Updater survives with its pin).
+#
+# RESIDUAL (not closed by the gate): the gate closes the red-CI case only. It does NOT order
+# manifests after images: a manifest that names a new image can still reach the cluster before
+# the mirror has built that image (the image build runs on the mirror, after its own sync).
+#
+# The push retry used to `git pull --rebase`, which flattens the merge commit: after a race
+# with Image Updater the merged main commits sat on gitops/pilot under NEW hashes, and a re-run
+# of an older gated commit converged gitops/pilot back to older manifests (reproduced by the
+# test; miServer's hash-only check had the same hole). The builder added a content check
+# (`git cherry`, patch identity); the review then found its hole: a commit that changes a file
+# gitops/pilot had drifted on is replayed with a DIFFERENT patch, and the re-run went back again.
+# So the retry now MERGES (main commits stay ancestors by hash, which the hash check sees), and
+# the content check stays for history flattened before this (gitops/pilot holds such a copy,
+# c7111a43). The content check can refuse spuriously, and loudly, when a newer main commit's
+# diff is byte-identical to a gitops/pilot-only commit (an incident hand-edit later committed
+# to main as is); the run goes red, gitops/pilot does not move, and the newer commit's own sync
+# delivers both.
+#
+# ── WHY A MERGE AND THEN A HARD CONVERGE, RATHER THAN A FORCE-PUSH ────────────────
+# A force-push of main onto gitops/pilot would discard Image Updater's pin commit, and
+# ArgoCD would roll back to the `newTag: latest` default in the kustomization — i.e. a
+# deploy of main would silently un-pin the running digest. So: merge the gated commit with
+# `-X theirs` (main is canonical), then hard-reset every tracked path to that commit's content
+# EXCEPT the pin file, then push with retry against a race with Image Updater's own commit.
+#
+# ── THE PIN FILE IS NAMED TWICE AND MUST AGREE ───────────────────────────────────
+# `gitops/pilot/.argocd-source-miforge.yaml` is Image Updater's DEFAULT write-back
+# target for a Kustomize application: `<spec.source.path>/.argocd-source-<app name>.yaml`.
+# The Application's name is `miforge` and its path is `gitops/pilot`, so that is the
+# filename. If either is ever changed, change the exclude below in the same commit —
+# otherwise this workflow deletes the pin on the next push to main and the cluster
+# un-pins, which looks like an Image Updater failure and is not one.
+#
+# ⚠ NEVER on main: the pin file is written only on gitops/pilot. There is deliberately
+# no copy of it in this repository's tree.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch: {}
+
+concurrency:
+  # Serialised: two concurrent syncs would race each other onto the same branch, and
+  # the loser's retry would rebase over a half-converged tree. A newer queued run replaces
+  # an older queued one; the backwards check covers anything that still lands out of order.
+  group: sync-main-to-gitops-pilot
+  cancel-in-progress: false
+
+# Least privilege: read-only by default; the one job that writes grants it below.
+permissions:
+  contents: read
+
+jobs:
+  # A copy of sync-to-clean.yml's `gate`. The two REQUIRED_WORKFLOWS lists are pinned equal by
+  # backend/tests/unit/test_private_ci_trust.py (docs-check.yml is exempt in both, by name).
+  gate:
+    name: Require private CI to have passed
+    # HARD STOP: the private primary only. Both casings, because a gate that fails to
+    # match does not error — the job is silently skipped, which reads as success.
+    if: github.repository == 'Onegaishimas/miForge' || github.repository == 'Onegaishimas/miforge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read     # list this commit's workflow runs and their jobs
+      contents: read
+    outputs:
+      sha: ${{ steps.gate.outputs.sha }}
+    env:
+      REQUIRED_WORKFLOWS: |
+        backend-tests.yml
+        frontend-tests.yml
+        manual-ci.yml
+    steps:
+      - name: Checkout source repository (full history, for ancestry checks)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # A push gates the pushed commit; a dispatch gates main's head, whatever ref started it.
+          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install the gate's one dependency
+        run: pip install pyyaml==6.0.3
+
+      - name: Name the commit to gate
+        id: target
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Require private CI to have passed for this commit
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.target.outputs.sha }}
+        run: python .github/scripts/private_ci_gate.py
+
+  sync:
+    needs: gate
+    permissions:
+      contents: write
+    # HARD STOP: the private primary only. Both casings, because a gate that fails to
+    # match does not error — the job is silently skipped, which reads as success.
+    if: github.repository == 'Onegaishimas/miForge' || github.repository == 'Onegaishimas/miforge'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout gitops/pilot
+        uses: actions/checkout@v4
+        with:
+          ref: gitops/pilot
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      # The gated commit must not be older than a main commit gitops/pilot already holds: a
+      # gate that finishes out of order (or a re-run of an old run) would otherwise converge the
+      # cluster's manifests back to older content. The counterpart of sync-to-clean.yml's
+      # "Never move the mirror backwards"; here it FAILS the run, so the refusal is seen.
+      - name: Never move gitops/pilot backwards
+        id: order
+        env:
+          SHA: ${{ needs.gate.outputs.sha }}
+        run: |
+          set -euo pipefail
+          : "${SHA:?the gate named no commit - refusing to sync anything}"
+          git fetch origin main
+          # main commits after the gated one that gitops/pilot already contains. (`sed -n 1p`,
+          # not `head -n1`: under pipefail, head closing early can SIGPIPE the writer.)
+          NEWER="$(comm -12 <(git rev-list "${SHA}..HEAD" | sort) <(git rev-list "${SHA}..origin/main" | sort) | sed -n 1p)"
+          if [ -n "$NEWER" ]; then
+            echo "::error::Refusing to move gitops/pilot backwards: it already holds main commit ${NEWER}, which is newer than the gated ${SHA}."
+            exit 1
+          fi
+          # The same, by content, for history the push retry flattened while it still rebased
+          # (until the train F-2 review): such a copy holds a newer main commit under a NEW hash,
+          # which the check above cannot see. `git cherry` marks with '-' each main commit after
+          # the gated one whose change gitops/pilot already holds. It cannot see a copy whose
+          # patch the rebase changed (a commit over drift), which is why the retry now merges.
+          HELD="$(git cherry HEAD origin/main "${SHA}" | sed -n 's/^- //p' | sed -n 1p)"
+          if [ -n "$HELD" ]; then
+            echo "::error::Refusing to move gitops/pilot backwards: it already holds the change of main commit ${HELD} (under another hash, after a rebase), which is newer than the gated ${SHA}. If no rebase ever copied ${HELD}, a gitops/pilot-only commit has the same diff (see the header): nothing moved, and ${HELD}'s own sync delivers both."
+            exit 1
+          fi
+          echo "${SHA} is not older than anything gitops/pilot holds."
+
+      - name: Skip if gitops/pilot already contains the gated commit
+        id: skip_check
+        env:
+          SHA: ${{ needs.gate.outputs.sha }}
+        run: |
+          set -euo pipefail
+          if git merge-base --is-ancestor "$SHA" HEAD; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "gitops/pilot already contains ${SHA} — no merge needed"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Merge the gated commit with -X theirs (main is canonical for non-pin files)
+        if: steps.skip_check.outputs.skip != 'true'
+        env:
+          SHA: ${{ needs.gate.outputs.sha }}
+        run: |
+          git merge --no-ff --no-edit -X theirs "$SHA" || {
+            echo "::error::Merge failed despite the -X theirs strategy — needs operator attention"
+            git status
+            exit 1
+          }
+
+      - name: Converge non-pin files to the gated commit (drop gitops/pilot-only drift)
+        if: steps.skip_check.outputs.skip != 'true'
+        env:
+          SHA: ${{ needs.gate.outputs.sha }}
+        run: |
+          set -euo pipefail
+          # The gated commit of main is the single source of truth for everything except the
+          # one file Image Updater owns. Reset all tracked paths to its exact content so a
+          # hand-edit made on gitops/pilot during an incident does not survive as
+          # invisible drift between the repository and the cluster.
+          git checkout "$SHA" -- . \
+            ':(exclude)gitops/pilot/.argocd-source-miforge.yaml'
+          if git diff --cached --quiet; then
+            echo "Already converged with main (no drift to drop)."
+          else
+            git --no-pager diff --cached --stat
+            git commit --no-edit -m "sync: converge non-pin files to main (drop gitops/pilot drift)"
+          fi
+
+      # The retry MERGES the remote branch in; it never rebases. A rebase (this step's
+      # `git pull --rebase -X theirs` until the train F-2 review) flattens the sync's merge and
+      # re-creates every merged main commit under a new hash, and under a new PATCH too when the
+      # commit changes a file gitops/pilot had drifted on. Neither half of the backwards check
+      # can see such a copy, and the review reproduced a re-run of an older run converging
+      # gitops/pilot back after one. A merge keeps the main commits as ancestors by hash.
+      # `-X ours` keeps this side (the converged, gated content) on a conflict, as the rebase's
+      # `-X theirs` did; Image Updater writes only the pin, which this side never changes.
+      - name: Push, retrying on a race with Image Updater
+        if: steps.skip_check.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if git push origin gitops/pilot; then
+              echo "Pushed successfully on attempt ${attempt}"
+              exit 0
+            fi
+            echo "Push attempt ${attempt} failed; fetching and merging"
+            git pull --no-rebase --no-edit -X ours origin gitops/pilot || {
+              echo "::error::Merge failed during retry — needs operator attention"
+              exit 1
+            }
+          done
+          echo "::error::Push failed after 3 retries — needs operator attention"
+          exit 1
