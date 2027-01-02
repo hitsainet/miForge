@@ -1,0 +1,21 @@
+# Tests that read the private 0xcc/ document chain. Docs Tests (.github/workflows/docs-tests.yml) runs them
+# whenever 0xcc/ changes, because the test workflows skip a 0xcc/-only push (operator 2026-12-27).
+# Paths are relative to the repository root. backend/tests/unit/test_docs_tests_list.py derives this set from the test tree and
+# fails when a reader is missing here or a listed file no longer reads 0xcc/.
+backend/tests/contract/test_frozen_identifiers.py
+backend/tests/docs/test_acceptance_templates.py
+backend/tests/docs/test_bakeoff_recorded.py
+backend/tests/docs/test_capability_claims.py
+backend/tests/docs/test_default_provider_recorded.py
+backend/tests/integration/parity/test_operator_only_driven.py
+backend/tests/unit/parity/test_every_read_route_has_both_surfaces.py
+backend/tests/unit/parity/test_parity_ci_wiring.py
+backend/tests/unit/parity/test_ui_mcp_parity.py
+backend/tests/unit/test_ci_runs_the_015_guards.py
+backend/tests/unit/test_docs_tests_list.py
+backend/tests/unit/test_image_detect_covers_dockerfile_sources.py
+backend/tests/unit/test_manual_publish_allowlist.py
+backend/tests/unit/test_mcp_parity.py
+backend/tests/unit/test_origin_headers.py
+backend/tests/unit/test_private_ci_trust.py
+backend/tests/unit/test_torch_pin_matches_miserver.py

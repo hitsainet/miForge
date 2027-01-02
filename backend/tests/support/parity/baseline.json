@@ -1,0 +1,4 @@
+{
+ "about": "ENH-014 PW0 baseline: write routes, fields and sides with a gap today. It only shrinks: regenerate with backend/scripts/parity_baseline.py --write.",
+ "rows": []
+}

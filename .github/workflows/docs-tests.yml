@@ -1,0 +1,86 @@
+# Docs Tests (operator 2026-12-27). The test workflows skip a push or pull request that changes ONLY 0xcc/
+# (paths-ignore), so this runs the tests that READ 0xcc/ whenever 0xcc/ changes, from .github/docs-tests.txt.
+# backend/tests/unit/test_docs_tests_list.py derives that list from the test tree. Setup is copied from backend-tests.yml's
+# `test` job. NOT required by sync-to-clean's gate (EXEMPT in test_private_ci_trust.py): 0xcc/ is stripped from
+# the mirror, and the full suites still run these tests on every code change.
+name: Docs Tests
+on:
+  push:
+    branches:
+    - main
+    paths:
+    - 0xcc/**
+  pull_request:
+    branches:
+    - main
+    paths:
+    - 0xcc/**
+permissions:
+  contents: read
+jobs:
+  docs-tests:
+    name: Tests that read 0xcc/
+    if: github.repository == 'Onegaishimas/miForge'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    services:
+      redis:
+        image: redis:7
+        ports:
+        - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      CONFIG_REV_BASE: ${{ github.event.before }}
+      MIFORGE_REQUIRE_WSP_WORKER: '1'
+      REDIS_URL: redis://localhost:6379/15
+      ENVIRONMENT: ci
+      CHECKPOINT_ROOT: /tmp/miforge-ci/checkpoints
+      TRAINER_STATE_ROOT: /tmp/miforge-ci/trainer-state
+      PARTS_ROOT: /tmp/miforge-ci/parts
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Set up Python 3.13
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+        cache: pip
+        cache-dependency-path: |
+          pyproject.toml
+          constraints.txt
+    - name: Install PyTorch (CPU)
+      run: |
+        # Keeps the multi-gigabyte CUDA build off the runner.
+        #
+        # ⚠ THE SPEC MUST SATISFY pyproject.toml's PIN (`torch==2.14.1`). miServer
+        # pinned this step BELOW its own floor, so the very next step found the
+        # constraint unsatisfied, uninstalled this CPU wheel, and pulled full CUDA
+        # torch plus the nvidia-* stack — exhausting the disk with "[Errno 28] No
+        # space left on device" before a single test ran. A pre-install pinned below
+        # the floor is not a smaller install; it is a wasted download followed by the
+        # big one.
+        #
+        # ⚠ `--no-deps` AND THE EXACT PIN (deps sync 2026-10-21). The CPU index serves its
+        # own copies of torch's dependencies (filelock, fsspec, networkx, ...), at versions
+        # the image - which installs from PyPI - never sees. With `--no-deps` only torch
+        # comes from here; everything else is installed in the next step from PyPI under
+        # `-c constraints.txt`, the lock the image installs with. `2.14.1+cpu` satisfies
+        # the lock's `torch==2.14.1`, so pip keeps it rather than pulling the CUDA wheel.
+        pip install --no-deps "torch==2.14.1" --index-url https://download.pytorch.org/whl/cpu
+    - name: Install the package with dev dependencies
+      run: |
+        pip install -c constraints.txt -e ".[dev]"
+        python backend/scripts/check_installed_matches_lock.py constraints.txt
+        python -c "import torch; print('torch', torch.__version__, 'cuda', torch.cuda.is_available())"
+    - name: libseccomp for the WSP worker's child filter (feature 020, TD-9)
+      run: |
+        if ! ldconfig -p | grep -q 'libseccomp.so.2'; then
+          sudo apt-get update && sudo apt-get install -y libseccomp2
+        fi
+    - name: Run the tests that read 0xcc/ (.github/docs-tests.txt)
+      run: |
+        set -euo pipefail
+        mapfile -t files < <(grep -vE '^[[:space:]]*(#|$)' "$GITHUB_WORKSPACE/.github/docs-tests.txt")
+        if [ "${#files[@]}" -eq 0 ]; then echo "::error::.github/docs-tests.txt lists no test"; exit 1; fi
+        pytest -v "${files[@]}"
